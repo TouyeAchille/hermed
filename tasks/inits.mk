@@ -3,15 +3,14 @@
 # INITS
 # =========
 
-# Git
+## Git
 
-# 
-
+# Git Configuration
 git-config-email: isset-GITHUB_EMAIL
 	git config --global user.email "$(GITHUB_EMAIL)"
 
-git-config-username: isset-GITHUB_USERNAME
-	git config --global user.email "$(GITHUB_USERNAME)"
+git-config-username: isset-GITHUB_USER_NAME
+	git config --global user.name "$(GITHUB_USER_NAME)"
 
 
 # Initialize the git repository.

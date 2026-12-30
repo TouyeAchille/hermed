@@ -1,0 +1,64 @@
+# ===============================================================================
+# Prometheus Configuration
+# docs: https://prometheus.io/docs/prometheus/latest/configuration/configuration/
+# ===============================================================================
+
+global:
+  scrape_interval: 15s             # By default, scrape targets every 15 seconds.
+  scrape_timeout: 15s              # scrape request times out
+  evaluation_interval: 15s        # Evaluate rules every 15 seconds.
+
+
+#rule_files:
+  # - "first.rules"
+  # - "second.rules 
+
+#scrape_config_files:
+
+scrape_configs:
+
+  # Prometheus itself
+  - job_name: prometheus
+    metrics_path: /metrics
+    scheme: http
+    static_configs:
+      - targets: ["prometheus-server:9090"]
+
+  # Linux host
+  - job_name: node-exporter
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  # Docker containers
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+
+  # NVIDIA GPUs
+  - job_name: nvidia-gpu
+    static_configs:
+      - targets: ["dcgm-exporter:9400"]
+
+  
+  # vLLM inference
+  - job_name: vllm-biomistral
+    metrics_path: /metrics
+    scheme: http
+    static_configs:
+      - targets: ["biomistral-dare-awq:8000"]
+  
+  #- job_name: vllm-queen
+    #metrics_path: /metrics
+    #scheme: http
+    #static_configs:
+     # - targets: ["queen-xxx:8000"]
+
+  # MLflow 
+  - job_name: mlflow
+    metrics_path: /metrics
+    scheme: http
+    static_configs:
+      - targets: ["mlflow-server:5000"]
+
+
+#alerting:

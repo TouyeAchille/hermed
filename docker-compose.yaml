@@ -1,20 +1,18 @@
 
-name: mlops-platform
+name: llmaas-platform
 
 services:
 
   # ==========================================
   # MLFLOW TRACKING SERVER
   # ==========================================
-  mlflow-server:
+  mlflow:
 
     image: "${MLFLOW_IMAGE}:${MLFLOW_VERSION}"
-
     container_name: mlflow-server
-
+    restart: unless-stopped
     env_file:
       - ./env/local.env
-
     ports:
       -  "${MLFLOW_PORT}:5000"
 
@@ -32,6 +30,12 @@ services:
       - type: bind
         source: ./mlruns
         target: /mlflow/mlruns
+        bind:
+          create_host_path: false
+      
+      - type: bind
+        source: /home/prj17/hermed/.cache/mlflow/prometheus_data
+        target: /mlflow/prometheus_data
         bind:
           create_host_path: false
 
@@ -53,6 +57,8 @@ services:
       - "${MLFLOW_SERVER_CORS_ALLOWED_ORIGINS}"
       #- --workers
       #- "${MLFLOW_WORKERS}"
+      - --expose-prometheus
+      - ${MLFLOW_PROMETHEUS_DESTINATION}
 
     healthcheck:
       test:
@@ -69,36 +75,253 @@ services:
     networks:
       - llm-network
   
+  # ==========================================
+  # Biomistral LLM via VLLM Server
+  # ==========================================
+  
   biomistral:
     image: "${VLLM_IMAGE}:${VLLM_VERSION}"
-    container_name: biomistral
-    #gpus: all
+    container_name: biomistral-dare-awq
+    restart: unless-stopped
     ipc: host
     env_file:
       - ./env/local.env
       - .env
+
     ports:
       -  "8001:8000"
+
     volumes:
       - type: bind
-        source: /home/prj17/hermed/.cache/huggingface/
+        source: /home/prj17/hermed/.cache/huggingface
         target: /root/.cache/huggingface
         bind:
           create_host_path: false
 
-    command: |
-      - vllm 
+      - type: bind
+        source: /home/prj17/hermed/.cache/vllm-biomistral
+        target: /root/.cache/vllm
+        bind:
+          create_host_path: false
+
+      - type: bind
+        source: /home/prj17/hermed/.cache/torch-biomistral
+        target: /root/.cache/torchinductor
+        bind:
+          create_host_path: false
+
+      - type: bind
+        source: /home/prj17/hermed/.cache/triton-biomistral
+        target: /root/.cache/triton
+        bind:
+          create_host_path: false
+      
+      - type: bind
+        source: /home/prj17/hermed/confs/vllm
+        target: /app/confs/vllm
+        read_only: true
+        bind:
+          create_host_path: false
+    
+    deploy:
+      resources: 
+        reservations: 
+          devices:
+            - driver: nvidia
+              device_ids:
+                - "GPU-1f71cc5b-aaf5-66e2-1e6d-690bae45a462"
+              capabilities: [gpu]
+    
+    entrypoint: 
+      - vllm
+    
+    command: 
       - serve
-      - --help
-
-
-    restart: on-failure:2
-
+      - --config
+      - /app/confs/vllm/biomistral.yaml
+    
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=10)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
     
     networks:
       - llm-network
 
+  # ==========================================
+  # Queen LLM via VLLM server
+  # ==========================================
+  
+  queen:
+    image: "${VLLM_IMAGE}:${VLLM_VERSION}"
+    container_name: queen
+    restart: unless-stopped
+    ipc: host
+
+    env_file:
+      - ./env/local.env
+      - .env
+
+    ports:
+      -  "8002:8000"
+
+    volumes:
+      - type: bind
+        source: /home/prj17/hermed/.cache/huggingface
+        target: /root/.cache/huggingface
+        bind:
+          create_host_path: false
+
+      - type: bind
+        source: /home/prj17/hermed/.cache/vllm-queen
+        target: /root/.cache/vllm
+        bind:
+          create_host_path: false
+
+      - type: bind
+        source: /home/prj17/hermed/.cache/torch-queen
+        target: /root/.cache/torchinductor
+        bind:
+          create_host_path: false
+
+      - type: bind
+        source: /home/prj17/hermed/.cache/triton-queen
+        target: /root/.cache/triton
+        bind:
+          create_host_path: false
+      
+      - type: bind
+        source: /home/prj17/hermed/confs
+        target: /app/confs
+        read_only: true
+        bind:
+          create_host_path: false
+    
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids:
+                - "GPU-05682bf1-e04d-0a8b-8be9-30348c604836"
+              capabilities: [gpu]
+    
+    entrypoint: 
+      - vllm
+    
+    command: 
+      - serve
+      - --config
+      - /app/confs/llms/queen.yaml
+    
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=10)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    
+    networks:
+      - llm-network
+  
+  # ==========================================
+  # Prometheus
+  # ==========================================
+  prometheus:
+    image: "${PROMETHEUS_IMAGE}:${PROMETHEUS_VERSION}"
+    container_name: prometheus-server
+    restart: unless-stopped
+    env_file:
+      - ./env/local.env
+      - .env
+
+    ports:
+      -  "9090:9090"
+
+    volumes:
+      - type: bind
+        source: /home/prj17/hermed/confs/prometheus
+        target: /etc/prometheus/confs/prometheus
+        read_only: true
+        bind:
+          create_host_path: false
+      
+      - type: volume
+        source: prometheus_data
+        target: /prometheus
+        
+    command:
+      - --config.file
+      - /etc/prometheus/confs/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus/data
+  
+  
+    # check Prometheus health
+    
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >
+          promtool check healthy --url=http://localhost:9090 &&
+          promtool query instant http://127.0.0.1:9090 'up' >/dev/null
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 60s
+
+
+
+  # ==========================================
+  # Graphana
+  # ==========================================
+  grafana:
+    image: "${GRAFANA_IMAGE}:${GRAFANA_VERSION}"
+    container_name: grafana-server
+    restart: unless-stopped
+    env_file:
+      - ./env/local.env
+      - .env
+
+    ports:
+      -  "3000:3000"
+
+    volumes:
+      - type: volume
+        source: graphana_data
+        target: /var/lib/grafana
+        
+
+  
+    # check grafana health
+
+   
+    
+    networks:
+      - llm-network
+    
 
 networks:
   llm-network:
     driver: bridge
+
+volumes:
+
+  prometheus_data:
+    driver: local
+    name: prometheus_data 
+
+  graphana_data:
+    driver: local
+    name: grafana_data
+    
+
