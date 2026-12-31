@@ -158,9 +158,9 @@ services:
   # Queen LLM via VLLM server
   # ==========================================
   
-  queen:
+  qwen3:
     image: "${VLLM_IMAGE}:${VLLM_VERSION}"
-    container_name: queen
+    container_name: qwen3-server
     restart: unless-stopped
     ipc: host
 
@@ -179,26 +179,26 @@ services:
           create_host_path: false
 
       - type: bind
-        source: /home/prj17/hermed/.cache/vllm-queen
+        source: /home/prj17/hermed/.cache/vllm-qwen3
         target: /root/.cache/vllm
         bind:
           create_host_path: false
 
       - type: bind
-        source: /home/prj17/hermed/.cache/torch-queen
+        source: /home/prj17/hermed/.cache/torch-qwen3
         target: /root/.cache/torchinductor
         bind:
           create_host_path: false
 
       - type: bind
-        source: /home/prj17/hermed/.cache/triton-queen
+        source: /home/prj17/hermed/.cache/triton-qwen3
         target: /root/.cache/triton
         bind:
           create_host_path: false
       
       - type: bind
-        source: /home/prj17/hermed/confs
-        target: /app/confs
+        source: /home/prj17/hermed/confs/vllm
+        target: /app/confs/vllm
         read_only: true
         bind:
           create_host_path: false
@@ -218,7 +218,7 @@ services:
     command: 
       - serve
       - --config
-      - /app/confs/llms/queen.yaml
+      - /app/confs/vllm/qwen.yaml
     
     healthcheck:
       test:
@@ -230,7 +230,7 @@ services:
       timeout: 10s
       retries: 5
       start_period: 60s
-    
+ 
     networks:
       - llm-network
   
@@ -267,7 +267,6 @@ services:
   
   
     # check Prometheus health
-    
     healthcheck:
       test:
         - CMD-SHELL
@@ -278,6 +277,9 @@ services:
       timeout: 15s
       retries: 5
       start_period: 60s
+    
+    networks:
+      - llm-network 
 
 
 
@@ -299,13 +301,20 @@ services:
       - type: volume
         source: graphana_data
         target: /var/lib/grafana
-        
-
   
-    # check grafana health
+    # check grafana health 
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -f
+        - http://localhost:3000/api/health
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s   
 
-   
-    
+
     networks:
       - llm-network
     

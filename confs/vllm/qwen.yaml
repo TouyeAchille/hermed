@@ -1,0 +1,18 @@
+model: qwen/qwen3-8B-FP8
+served_model_name: qwen3-8B-FP8
+host: 0.0.0.0
+port: 8000
+max-model-len:  32768         # model context length
+
+runtime: nvidia
+tensor-parallel-size: 1
+enable-auto-tool-choice: true
+reasoning-parser: qwen3
+tool-call-parser: hermes
+
+#gpu-memory-utilization: 0.90
+
+max-num-batched-tokens: 16384
+
+dtype: auto
+trust-remote-code: false
