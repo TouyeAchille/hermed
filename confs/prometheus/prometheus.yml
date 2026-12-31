@@ -24,6 +24,13 @@ scrape_configs:
     static_configs:
       - targets: ["prometheus-server:9090"]
 
+  # grafana
+  - job_name: grafana
+    metrics_path: /metrics
+    scheme: http
+    static_configs:
+      - targets: ["grafana:3000"]
+
   # Linux host
   - job_name: node-exporter
     static_configs:
@@ -47,11 +54,11 @@ scrape_configs:
     static_configs:
       - targets: ["biomistral-dare-awq:8000"]
   
-  #- job_name: vllm-queen
-    #metrics_path: /metrics
-    #scheme: http
-    #static_configs:
-     # - targets: ["queen-xxx:8000"]
+  - job_name: vllm-queen3
+    metrics_path: /metrics
+    scheme: http
+    static_configs:
+      - targets: ["qwen3-server:8002"]
 
   # MLflow 
   - job_name: mlflow
